@@ -40,7 +40,7 @@ if (['#search','#recommend','#together','#method','#trace','#appendix','#evaluat
 <div class="tracks">
 <div class="pair"><span>读懂搜索词</span><b>理解意图</b><span>从行为推测兴趣</span></div>
 <div class="pair"><span>按关键词和语义找商品</span><b>召回</b><span>按兴趣和近期行为找商品</span></div>
-<div class="pair"><span>按匹配分初筛</span><b>粗排</b><span>按多路召回分初筛</span></div>
+<div class="pair"><span>按匹配和名次初筛</span><b>粗排</b><span>按各路贡献初筛</span></div>
 <div class="pair"><span>优先满足查询条件</span><b>精排</b><span>预测对每件商品的兴趣</span></div>
 <div class="pair"><span>保持相关，减少相似款</span><b>MMR 重排</b><span>兼顾兴趣和多样性</span></div>
 </div>
@@ -112,7 +112,7 @@ if (['#search','#recommend','#together','#method','#trace','#appendix','#evaluat
 <div class="inside">
 <div class="pre"><i>02</i> Amazon 商品实验 <span><b id="amStatus">离线回放</b></span></div>
 <h2>换个词，或者换个人。</h2>
-<p class="lead">这里回放已保存的实验。搜索时换一个示例词，推荐时换一段历史，看看六个位置怎么变。</p>
+<p class="lead">这里回放预先算好的排名。换一个示例词、换一段历史，看看六个位置怎么变。<a href="index.html#amazon" style="color:var(--teal);text-decoration:underline;text-underline-offset:4px">用自己的输入实时计算 ↗</a></p>
 <div class="lab">
 <div class="amhead"><div id="amode" class="mode" role="group" aria-label="切换商品实验"><button aria-pressed="false">搜索</button><button aria-pressed="true">推荐</button></div><div id="choices" class="quick" role="group" aria-label="商品样本"></div></div>
 <p class="amwhy" id="amwhy" aria-live="polite"></p>
