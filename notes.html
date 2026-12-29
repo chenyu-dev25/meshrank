@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf8f2">
+<title>技术附录 · 搜索与推荐 | MeshRank</title>
+<meta name="description" content="在同一组 Meshy 社区作品里，改两个字，或换一段浏览记录。用三个可以亲手试的实验，看搜索和推荐如何改变结果。">
+<link rel="stylesheet" href="paper.css"><link rel="icon" href="mesh.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="plates/11.webp">
+<script defer src="catalog.js"></script><script defer src="vectors.js"></script>
+<script defer src="learned.js"></script><script defer src="engine.js"></script>
+<script defer src="judgments.js"></script><script defer src="replay.js"></script><script defer src="article.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#opening">跳到正文</a>
+<header><div class="mast">
+<a class="word" href="index.html" aria-label="返回 MeshRank 正文"><img src="mesh.svg" width="34" height="34" alt="">MeshRank</a>
+<nav aria-label="章节"><a href="#search">搜索</a><a href="#recommend">推荐</a><a href="#together">个性化搜索</a><a href="#method">评测</a><a href="#trace">排序过程</a></nav>
+<details id="menu"><summary><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 3H19M1 8H19M1 13H13"/></svg>目录</summary>
+<div><a href="#opening">序 · 一条龙，两条路</a><a href="#search">01　搜索</a><a href="#recommend">02　推荐</a><a href="#together">03　个性化搜索</a><a href="#method">04　模型与验证</a><a href="#trace">05　排序过程</a><a href="#appendix">附录 · 商品回放</a><a href="#sources">图录与参考资料</a></div></details>
+</div><div id="progress"></div></header>
+<main>
+<article>
+<section id="cover" aria-label="封面">
+<div class="front">
+<div class="headline">
+<div class="eyebrow"><i></i> 3D 资产发现 <b></b> Meshy 社区作品研究</div>
+<h1>搜索<span>与</span>推荐</h1>
+<p>一条机械飞龙，怎么来到你眼前？</p>
+<div class="frontnav"><a href="#search">改一个搜索词 <span>↘</span></a><a href="#recommend">换一段浏览记录 <span>↘</span></a><a href="#trace">查看排序过程 <span>↘</span></a></div>
+</div>
+<figure class="coverart">
+<a class="plate" href="https://www.meshy.ai/posts/azure-mechanical-flying-dragon-01a20fe4-e015-74ff-9dbe-b6e804082654" target="_blank" rel="noopener noreferrer" aria-label="在 Meshy 查看 mint_tundra544 的机械飞龙">
+<div class="sun"></div>
+<svg viewBox="0 0 600 510" class="diagram" fill="none" aria-hidden="true">
+<defs><path id="arc" d="M30 334 C84 486 638 269 556 145 C471 14 0 194 30 334Z"/></defs>
+<g class="graticule" stroke="currentColor" stroke-width=".85">
+<circle cx="302" cy="252" r="202" stroke-dasharray="1 5" stroke-linecap="round"/><circle cx="302" cy="252" r="226" stroke-dasharray=".65 15.8" stroke-width="6"/>
+<path d="M302 11V35 M302 469V493 M68 252H89 M515 252H536 M31 93H45 M38 86V100 M546 418H560 M553 411V425"/>
+</g>
+<use href="#arc" stroke="#983d22" stroke-opacity=".65" stroke-width="1" />
+<circle cx="542" cy="131" r="5" fill="#ab4326"/>
+<path d="M86 369 L48 413H6 M441 107 L472 64H548" stroke="#80503d" stroke-width="1" />
+<circle cx="86" cy="369" r="3.5" fill="#ab4326"/><circle cx="441" cy="107" r="3.5" fill="#ab4326"/>
+<circle r="5.5" class="traveller" fill="#b3492a"/>
+</svg>
+<span class="artlabel one">01 &nbsp; 搜索</span><span class="artlabel two">02 &nbsp; 推荐</span>
+<img class="beast" src="plates/11.webp" width="1080" height="1080" alt="蓝色机械飞龙展开双翼，头朝左下方俯冲" fetchpriority="high">
+</a>
+<figcaption><a href="https://www.meshy.ai/posts/azure-mechanical-flying-dragon-01a20fe4-e015-74ff-9dbe-b6e804082654" target="_blank" rel="noopener noreferrer"><em>Azure Mechanical Flying Dragon</em> <span>·</span> mint_tundra544 <span>·</span> Meshy ↗</a></figcaption>
+</figure>
+</div>
+<a href="#opening" class="down" aria-label="向下阅读正文">↓</a>
+</section>
+<div class="copy lead" id="opening">
+<div class="byline">MeshRank 技术附录 <span></span> 15 件作品　3 个排序实验</div>
+<p>我在找一条龙。它得有翅膀，最好能看清翅膀是靠什么转起来的。</p>
+<p>知道自己要什么时，我会在搜索框里写下「机械龙」。可有时候，我只是在看一只金属小猫。接着是一台橙色机甲，一位穿银甲的猫骑士。再往下翻，那条龙也出现了。</p>
+<p>只看最后一屏，很难分出这是哪一种体验。要看清区别，可以把同一件作品放回两段经历里，<strong>一次只改一个条件</strong>，观察它会移到哪里。</p>
+<p>这里有一个小型的 3D 作品库。你可以换个搜索词，或自己挑几件作品，再展开分数表，检查哪些作品入围、哪一步改变了名次。</p><p class="note">本文选取 15 件 <a href="#sources">Meshy 社区作品</a>，点击结果图或作品名就能核对原帖。图像和署名来自原作者，中文标签由本文整理。作品排序直接在浏览器中计算。示例历史由你在文中选择，刷新页面即可重置。Meshy 的线上算法和用户数据没有参与实验。</p>
+</div>
+<section class="chapter" aria-labelledby="s-title">
+<div class="copy"><div class="kicker">01 <i></i> 搜索 <em>Search</em></div>
+<h2 id="s-title">多写两个字，谁会排到前面？</h2>
+<p>先试一个宽泛的词。「龙」能找到十件作品，石壁上的浮雕和作者标为「可动」的关节龙都有资格排在前面。只看这个字，系统没有理由知道我偏爱哪一种。</p>
+<p>现在给它一点线索。在下面的图里交替点「龙」和「机械龙」，看第一名换成了谁。再试试「中国龙」，看看石雕和金龙有什么共同点。</p></div>
+<figure class="experiment search" id="search">
+<div class="fighead"><span><em>Fig. 01</em> 搜索</span><span>改变查询词，固定作品库</span></div>
+<form id="lookup" role="search">
+<label class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input type="search" maxlength="64" id="query" value="机械龙" aria-label="在 15 件作品里搜索" placeholder="输入中文或英文关键词" autocomplete="off" enterkeyhint="search"></label>
+<button type="submit" class="ink">搜索 <span>↵</span></button></form>
+<div class="switches" id="presets" role="group" aria-label="示例搜索词"><button>龙</button><button>机械龙</button><button>中国龙</button><button>关节龙</button><button>猫骑士</button><button>金属猫</button></div>
+<div class="filters" id="filters" hidden><span>金属材质</span><div class="switches" id="metal"><button data-metal="">不限</button><button data-metal="body">主体</button><button data-metal="gear">装备</button></div></div>
+<div class="results" id="hits"></div>
+<figcaption class="readout"><p id="finding" aria-live="polite"></p><small id="source-mode"></small><button class="link" id="resume" type="button" hidden></button></figcaption>
+<details class="math"><summary>查看检索条件与候选分数</summary><div id="numbers"></div></details>
+</figure>
+<div class="copy">
+<h3>先决定谁能入围，再决定谁排第一</h3>
+<p>第一步叫<strong>召回</strong>。我给每件作品记下一组词。如果搜索里有「龙」，就先留下带这个标签的作品。橙色机甲再符合「机械」，也过不了这一关。这条规则很简单，代价也很直接。漏标了「龙」，再精细的排序也救不回来。</p>
+<p>第二步才轮到<strong>排序</strong>。在十五件作品中，「龙」出现了十次，「机械」只出现了四次。越少见的词，越能把候选区分开。文本检索方法 BM25 用逆文档频率衡量词的稀有程度，还会考虑作品标签有多长。</p>
+<p>但关键词只能说明有没有写到。打开图里的分数表，还会看到一列「语义」。我把英文标题和简短描述编码成向量，计算它们与查询的夹角有多接近。当随文相似度表里有这个词且能区分候选时，缩放后的关键词分占 68%，语义分占 32%。其他情况只用关键词分。这个比例是演示里的选择，可以检查它犯了什么错。</p>
+<aside class="annotation"><a data-work="9"></a><div><em>一个反例</em><p>「星空关节龙」也能进「机械龙」的前三。它的分节结构可能让人联想到机械，原题强调的却是一体打印。若我在做科幻游戏，这个结果就值得追问。<button data-query="机械龙">回看它的分数 ↑</button></p></div></aside>
+<p>更稳妥的办法是把「必须是机械结构」变成一个明确的筛选条件。这样能保住精度，代价是这个小样本里只剩下一条龙。该不该填满三个位置，取决于用户愿不愿意看看相近的东西。</p>
+</div>
+</section>
+<section class="chapter" aria-labelledby="r-title">
+<div class="copy"><div class="kicker">02 <i></i> 推荐 <em>Recommendation</em></div>
+<h2 id="r-title">没搜过龙，为什么会看到龙？</h2>
+<p>关掉搜索框，换一位随便逛逛的读者。她点开的第一件作品是钢铁小猫。她喜欢猫，还是喜欢那身金属外壳？只有一条记录时，两种解释都说得通。</p>
+<p>把下面三次浏览从左到右点一遍。先看小猫，再看重机甲，最后是银甲猫骑士。每点一步，就用截至那一步的记录重排一次。你也可以换条路线，让她去看云上的睡猫。</p></div>
+<figure class="experiment rec" id="recommend">
+<div class="fighead"><span><em>Fig. 02</em> 推荐</span><span>只看最近三件，不输入搜索词</span></div>
+<div class="switches" id="paths" role="group" aria-label="选择一段浏览记录"><button data-path="metal">机械迷</button><button data-path="kitten">爱猫人</button><button data-path="wing">飞龙迷</button><button data-path="cold">无记录</button></div>
+<div class="steps" id="history" role="group" aria-label="选择已浏览到第几件作品"></div>
+<div class="rowbar"><span>接下来推荐</span><label class="check"><input type="checkbox" id="learn" checked>加入学习模型</label></div>
+<div class="results" id="feed"></div>
+<figcaption class="readout"><p id="why" aria-live="polite"></p><button id="undo" class="link" type="button">撤回一步 ↶</button></figcaption>
+<label class="check" id="prior" hidden><input type="checkbox" id="exclude-prior"><span></span><small>本页过滤，分数不变</small></label>
+<details class="math"><summary>查看浏览顺序与推荐分数</summary><div><div id="predictions"></div></div></details>
+</figure>
+<div class="copy">
+<h3>升到第一，分数涨了吗？</h3>
+<p>没有。勾选「加入学习模型」，展开图二的分数表，在第二步和第三步之间切换。机械飞龙的推荐分从 <strong>0.652 降到 0.558</strong>，名次却升了一位。模型分每轮都会重新标准化，不能拿这两个数字衡量读者的兴趣变化。</p>
+<p>仔细看第二步，<strong>排在飞龙前面的那位骑士，恰好被她点开了。</strong>图二用最近看过的三件作品判断兴趣，也把它们排除在候选之外。只要第一名离开，即使分数不变，第二名也能登顶。</p>
+<p>模型本身起了什么作用？退回第二步，取消勾选「加入学习模型」。作品和浏览记录保持原样，机械飞龙会超过银甲猫骑士。至于哪一种顺序让人更满意，还得看她下一次选择什么。</p>
+<p>重新打开模型，选「机械迷」，点机械飞龙下的「＋ 看这件」。<strong>钢铁小猫又排到了第一。</strong>第四次浏览把它挤出了最近三件，它也就重新有了入围资格。</p>
+<p>展开分数表，勾选「再排除钢铁小猫」。暗翼黑龙从第二升到第一，分数始终是 <strong>0.468</strong>。我可以只用最近三件判断兴趣，同时多记一件，避免这么快就重复推荐。</p>
+<details class="footnote"><summary>这张推荐表究竟算了什么？</summary>
+<p>图中每件作品最多列出两个共同标签，可能来自不同的浏览记录。选「机械迷」第二步，打开模型，在表里点持剑猫骑士的推荐分 0.334。「猫」和「可爱」都来自第一件钢铁小猫。最近看的橙色重机甲和它没有一个共同标签。</p>
+<p>把候选与每件看过的作品逐一比较。共同标签数除以两边标签数乘积的平方根，再乘以这次浏览的权重。把这些数相加，除以权重之和，就得到标签分。打开模型时，标签分占推荐分的六成。关掉模型时，只用标签分。</p>
+<p>另外四成来自小型神经网络。它读取候选与历史作品的文本向量相似度，提取最近值、最大值、均值、时间衰减均值、注意力加权均值与标准差。输出在这批作品里标准化后通过 sigmoid。分数用于比较同一轮候选，不能当点击概率。</p>
+<p>没有历史时，直接展示编辑选取的三件作品。更换路线会替换整段示例记录，查看 Meshy 原帖不会偷偷增加浏览次数。点「＋ 看这件」会把它放进最近三次浏览中，按「撤回一步」可以反悔。刷新页面即可重置。</p>
+</details>
+</div>
+</section>
+<section class="chapter" aria-labelledby="t-title">
+<div class="copy"><div class="kicker">03 <i></i> 个性化搜索 <em>Personalization</em></div>
+<h2 id="t-title">当过去的偏好遇到今天的任务</h2>
+<p>如果做了一个月机甲，今天却要给儿童绘本找一条幼龙，系统还该把钢铁和铆钉送到我眼前吗？</p>
+<p>这里用浏览器把两条路径合在一起。三个人说出同一个词。一个人初来乍到，一个人看过机甲，另一个人看过猫。先比较他们各自的第一名，再把「龙」改成「幼龙」。</p>
+</div>
+<figure class="experiment together" id="together">
+<div class="fighead"><span><em>Fig. 03</em> 同词对照</span><span>三位读者看到的第一名</span></div>
+<div class="switches" id="counter" role="group" aria-label="为三位读者同时切换查询词"><button>龙</button><button>幼龙</button><button>机械龙</button><button>中国龙</button></div>
+<div class="results" id="parallel"></div>
+<div class="scale"><label for="mix">偏好权重 <output for="mix" id="rate">36%</output></label><input id="mix" type="range" min="0" max="100" value="36"><button class="link" id="normal">复原</button></div>
+<figcaption class="readout"><p id="lesson" aria-live="polite"></p><small id="blend"></small></figcaption>
+<details class="math" id="breakdown"><summary>核对三位读者的前两名与分数</summary>
+<div>
+<div class="switches" id="replay-mix" role="group" aria-label="重放幼龙查询，切换偏好权重"><span>重放「幼龙」</span><button data-weight="66">66%</button><button data-weight="67">67%</button></div>
+<p id="equation"></p>
+<div id="mix-scores"></div>
+<p>查询分是图一的综合分除以本轮最高分。新读者只看查询分。另两位沿用图二各自完整的示例记录，始终开启学习模型，图二的操作不会改变这组对照。分数在浏览器算出，排序后保留四位小数。</p>
+</div></details>
+</figure>
+<div class="copy">
+<p>默认情况下，查询占 64%，偏好占 36%。新读者没有浏览记录，只看查询。搜「幼龙」时，试着把偏好从 66% 调到 67%。只差一个百分点，机械迷眼前的红色幼龙就被机械飞龙换掉了。展开分数表，可以在这两档之间来回切换。</p>
+<p>我会把这个失败例子留作回归测试。对创作者来说，「机械」可能是一种偏好，「幼龙」却可能是今天的交付要求。产品上可以让用户锁定主体、用途等条件，让历史只影响合格作品之间的顺序。对于打印可用性这样的硬要求，作者在标题里写了「打印」也不够，还需要网格检查或实物验证。</p>
+</div>
+</section>
+<section class="chapter" id="method" aria-labelledby="m-title">
+<div class="copy"><div class="kicker">04 <i></i> 验证 <em>Evaluation</em></div>
+<h2 id="m-title">排到了第一，就算做对了吗？</h2>
+<p>前面的故事有一个偏差。我先挑了一条很特别的龙，再展示两条能找到它的路径。为了检验这套方法对别的作品有没有用，我把问题交给一位没看过排序结果的独立 AI 评审。它只看原作缩略图和帖子摘记，写下 18 条查询，逐条标出高度相关、部分相关的作品。</p>
+<p>接着，固定这份清单，对同一个候选集分别做纯关键词排序和混合排序。我们看两个数字。第一位有多少次是高度相关的作品？如果前三名都算，相关的作品是不是排得更靠前？</p></div>
+<figure class="experiment evaluation" id="evaluation">
+<div class="fighead"><span><em>Test A</em> 作品检索</span><span>18 条查询 · 15 件作品</span></div>
+<div class="switches" id="ties" role="group" aria-label="只改变本表的同分排序规则"><span>分数相同时</span><button data-tie="1">小编号优先</button><button data-tie="-1">大编号优先</button></div>
+<div id="quality"></div>
+<p id="eval-diff" aria-live="polite"></p>
+<p class="meta">浏览器用随文相似度复算，切换同分规则只影响本表。nDCG@3 越高，前三名越接近理想排序，满分为 1。</p>
+<details class="math"><summary>逐条审阅全部查询和标注</summary>
+<p class="meta">右侧依次显示首位是否命中，以及加入语义分后 nDCG@3 的变化。作品旁的分数来自评审标注。高度相关记 3 分，部分相关记 1 分，其余和缺位记 0 分。前三名分别乘以 1、1/log₂(3) 和 1/2，加总后除以理想排序的加权总分。</p>
+<div id="judged"></div></details>
+</figure>
+<div class="copy">
+<p>默认让小编号优先时，混合排序多命中一条。搜<button data-judge="蓝色的龙">「蓝色的龙」</button>，它把蓝晶冰龙排到了暗翼黑龙前面。但搜<button data-judge="中国龙">「中国龙」</button>，两种排序的第一名都合格，第三名却从部分相关的赤红关节龙换成了红色幼龙。只看第一名就会漏掉这次退步。</p>
+<p><strong>把同分顺序反过来，首位命中就打平了。</strong>搜<button data-judge="银色金属猫">「银色金属猫」</button>时，8 号银甲猫骑士和 14 号钢铁小猫的关键词分都是 1.000。让大编号优先，钢铁小猫就能排第一。混合排序仍选银甲猫骑士，因为语义分拉开了差距。仅凭这 18 条，很难认定哪一种方法更好。</p>
+<h3>穿着银甲的猫，算不算金属猫？</h3>
+<p>两件作品都有「银色」「金属」「猫」这三个标签。把原图放在一起，就会发现差别在金属修饰的对象。作者要的是机器人，还是一只带装备的动物？</p></div>
+<figure class="experiment repair" id="repair">
+<div class="fighead"><span><em>Case</em> 银色金属猫</span><span>原始排名与部件筛选</span></div>
+<div id="cats"></div>
+<div id="case-options" class="switches" role="group" aria-label="指定金属材质所在的部位"><button data-metal="">原始结果</button><button data-metal="body">主体是金属</button><button data-metal="gear">装备是金属</button></div>
+<figcaption class="readout"><p id="cat-note" aria-live="polite"></p><button class="link" id="wrong">在图一重试 ↑</button></figcaption>
+</figure>
+<div class="copy"><p>我在目录里加了一个字段，手动区分可见金属位于主体还是装备。点选一个部位，页面就保留符合条件的候选，原来的相关性分数不变。这个办法也适用于龙和机甲。没有标注的作品会被排除。</p>
+<p>这是看到错例后才加的筛选，需要读者提供一条额外线索。它能修正这个具体任务，不能把上面的结果改写成 18 次全对。</p>
+<p>这份清单适合发现故障。它太小，标注也来自同一个评审，不能代表创作者群体。进入真实社区后，我会让多位创作者独立判断，专门给新作品、长尾词和零结果查询留位置，把一部分题目封存到最后。</p>
+<h3>推荐模型学到了什么？</h3>
+<p>这十五件作品没有可用的真实浏览日志。我用另一份可以核验的行为数据，<a href="https://amazon-reviews-2023.github.io/" target="_blank" rel="noopener noreferrer">Amazon Reviews 2023</a> 中的游戏商品评价，训练了一个只有 96 个参数的排序模型。它学的是一件候选商品与近期评价过的商品有多像。换成飞龙时，这六个相似度特征仍然可以计算。</p>
+<p>按时间切开数据，用 2019 年前的 94,628 个目标训练，接下来的两年选模型，再用 7,569 个留出样本测试。每次把一件下一步确实获得好评的商品，混进十九件抽样对照里。哪一种方法更常把它排第一？</p>
+<figure class="evidence"><div class="fighead"><span><em>Test B</em> 下一件好评商品</span><span>首位命中率</span></div>
+<div class="meter"><label>相似度加权平均</label><i style="--length:81.47%"></i><b>24.44%</b></div>
+<div class="meter"><label>六特征小网络</label><i style="--length:88.03%"></i><b>26.41%</b></div>
+<figcaption>每组 20 件商品 · 横轴从 0 到 30%</figcaption></figure>
+<details class="footnote"><summary>查看训练与抽样方法</summary>
+<p>每次取目标评价之前最近的六条记录，包含低分评价。下一条评价为四星或五星时，把对应商品当作正例。每个测试用户留一条目标记录，从训练期出现过的商品中随机抽取 19 件不同商品作对照，排除目标和已给出的历史商品。没有曝光日志，不能认定这些对照都是用户不喜欢的商品。</p>
+<p>模型用六个相似度特征，经过 12 个 tanh 隐藏单元输出排序分。训练时每个正例配四个对照，用成对排序损失优化。按 5,536 组验证样本的平均倒数排名选择第 8 轮模型。测试按用户配对重抽样 2,000 次，首位命中率提升的 95% 区间为 1.36 至 2.56 个百分点。该区间未计入换一批对照或重新训练的影响。</p></details>
+<p>首位命中提高了 1.97 个百分点。把目标也限定在训练结束时的已知商品池，只剩 2,063 组，提升缩小到 0.68 个百分点。抽样方式能改变结论的分量。尤其不能拿这个数字去预测 Meshy 的点击率。</p>
+</div></section>
+<section class="chapter" id="engineering" aria-labelledby="eng-title"><div class="copy"><div class="kicker">05 <i></i> 排序过程 <em>Ranking</em></div>
+<h2 id="eng-title">搜不到完全符合要求的龙，怎么办？</h2>
+<p>先试「机械龙」，再试「可爱蓝龙」。两次都有十件作品入围。点选下面的示例，看看哪次用了语义分，哪次只能靠关键词，以及第一名缺了什么标签。</p>
+<p>这里的计算都在浏览器中完成。搜索读取随文保存的相似度表。推荐读取示例历史和模型权重。展开 JSON 可以逐件核对分数和名次。</p></div>
+<figure class="experiment tracefig" id="trace">
+<div class="fighead"><span><em>Trace</em> 作品排序</span><span id="trace-mode" aria-live="polite"></span></div>
+<div id="tasks" class="switches" role="group" aria-label="选择排序示例"><button data-case="s">搜「机械龙」</button><button data-case="tail">搜「可爱蓝龙」</button><button data-case="r">看过三件</button><button data-case="new">零历史</button></div>
+<div class="urlbar"><code id="endpoint"></code><label class="check" id="toggle-method"><input type="checkbox" id="include-score" checked><span>加入语义分</span></label></div>
+<div id="trace-data"></div>
+<div class="readout"><p id="parity" aria-live="polite"></p></div>
+<details class="math"><summary>查看本次排序的 JSON</summary><pre id="raw"></pre></details>
+</figure>
+<div class="copy"><p>文章随附了 406 个查询短语与作品之间的相似度。「机械龙」就在其中，取消勾选「加入语义分」就能比较两种排法。「可爱蓝龙」没有收录，只能靠关键词。反复搜索不会把新词加进表里。</p>
+<p>搜「可爱蓝龙」时，暗翼黑龙排到了第一。它有「蓝色」标签，却缺少「可爱」。红色幼龙则恰好相反。十件候选里，没有一件同时标了这两个词。遇到这种情况，我会先告诉创作者哪个条件放宽了。<button data-query="可爱蓝龙">在图一核对候选 ↑</button></p>
+<h3>值得缓存的是哪一步？</h3>
+<p>下面是开发时在本机单独测得的接口耗时。那次实验最多缓存 128 个查询向量，同样的词再次出现就能省去编码。每次仍然做召回和排序，缓存中不保存浏览记录。本页只展示这组测量结果。</p>
+<figure class="evidence"><div class="fighead"><span>作品搜索 · 开发时单机测量</span><span>每次请求耗时</span></div>
+<table><thead><tr><th>查询向量</th><th>P50</th><th>P95</th><th>P99</th></tr></thead><tbody><tr><td>重新编码</td><td>4.85 ms</td><td>5.62 ms</td><td>5.89 ms</td></tr><tr><td>缓存命中</td><td>0.64 ms</td><td>0.83 ms</td><td>0.85 ms</td></tr></tbody></table>
+<figcaption>15 件作品，4 个词循环查询，单并发。模型已加载，两组各预热 10 次、测量 120 次。耗时包括同机 HTTP 往返和解析，不含页面绘制。</figcaption></figure>
+<p>在这四个反复出现的查询上，95% 的重新编码请求在 5.62 毫秒内返回。命中缓存时，这个数值是 0.83 毫秒。真实流量的收益取决于查询重复率。</p>
+<p>现在的目录小到可以遍历全部候选。我会在作品量增大时先把入库和查询拆开。新模型入库时提取标签、生成描述向量，给索引和模型记录版本。请求到来时，关键词和向量各自召回，按作品编号合并，再给有限的候选算个性化分数。这样才能量出为了省下排序时间，究竟漏掉了哪些相关作品。</p>
+<p>这里还有一项必须补的测试。让向量服务故意超时，对照仅靠关键词时的长尾查询损失。要判断大流量下能否按时返回，还需要更大的目录和并发压测。</p>
+
+<p>真正上线之前，我还会补两类观测。一类关乎创作者。找到模型之后，有多少人转动查看、收藏或导入工作流？有多少人马上改写了搜索词？另一类关乎供给。当老作品越来越容易得到点击，新发布的作品还能获得多少次有意义的展示？</p>
+<p>这两类问题需要曝光、位置和后续动作能在同一条请求上对齐。只留点击，永远分不清没人喜欢的作品，和根本没人见过的作品。</p>
+<div class="ending"><a data-end href="https://www.meshy.ai/posts/azure-mechanical-flying-dragon-01a20fe4-e015-74ff-9dbe-b6e804082654" target="_blank" rel="noopener noreferrer"><img src="plates/11.webp" alt="在 Meshy 查看机械飞龙" width="128" height="128"></a><blockquote>回到开头。翅膀究竟能不能转？</blockquote>
+<p>封面看起来有金属连接件。要确认关节是否分件、能否绑定骨骼、转动时会不会穿模，还得检查网格和动画。一个好用的 3D 搜索服务，应该告诉我哪些有证据，哪些只在封面上看起来像。</p></div>
+</div></section>
+<section id="appendix" class="copy appendix"><details class="footnote"><summary>工程附录　回放商品推荐</summary>
+<p>在 12,000 件游戏商品中，比较几位玩家的首页推荐。切换示例历史，观察没有历史时哪一路候选会消失。这里展示已保存的实验结果，相关性权重 λ 固定为 1。商品和上面的作品使用不同的索引与排序模型。</p>
+<figure class="experiment service" id="service">
+<div class="fighead"><span><em>Replay</em> 商品推荐</span><span>Amazon Reviews 2023</span></div>
+<div id="rpc-tabs" class="switches" role="group" aria-label="选择示例历史"></div>
+<div id="rpc"></div><figcaption class="readout"><p id="rpc-note" aria-live="polite"></p><a class="link" href="demo.html#amazon">试试调整重排权重 ↗</a></figcaption>
+</figure></details></section>
+<section class="copy credits" id="sources"><h2>图录与参考资料</h2>
+<p>每幅图都对应一件 Meshy 社区作品。原名、作者和原帖列在下方。本文使用原帖的静态预览图，点开原帖可查看作者发布的模型。中文名与标签为本文整理，图中标线和排版为本文所加。</p>
+<details class="footnote" id="bibliography"><summary>查看 15 件作品、作者与检索标签</summary>
+<p>编号与排序记录一致。用第一件作品的<button data-query="Golden Coiled Chinese Dragon" aria-label="在图一搜英文原名 Golden Coiled Chinese Dragon">英文原名</button>和<button data-query="Lena Nix" aria-label="在图一搜作者署名 Lena Nix">作者署名</button>分别搜一次，看看图一的首位是否相同。</p>
+<div id="works"></div></details>
+<p>非商业研究演示。作品使用说明见 <a href="https://help.meshy.ai/en/articles/10225410-what-are-the-community-guidelines-for-meshy" target="_blank" rel="noopener noreferrer">Meshy 社区准则</a> 与 <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>。本文独立制作，与 Meshy 无官方关联。</p>
+<p>检索使用 <a href="https://huggingface.co/Snowflake/snowflake-arctic-embed-xs" target="_blank" rel="noopener noreferrer">Arctic Embed XS</a> 和 <a href="https://github.com/facebookresearch/faiss" target="_blank" rel="noopener noreferrer">Faiss</a>。工程参考「搜推宇宙」，阅读设计参考 Final Agent 与 Anthropic Institute。</p>
+</section>
+</article>
+</main>
+<footer><a class="word" href="index.html"><img src="mesh.svg" width="26" height="26" alt="">MeshRank</a><a href="#top">回到开头 ↑</a></footer>
+<noscript>正文可以直接阅读，文中的三个实验需要开启 JavaScript。</noscript>
+</body></html>

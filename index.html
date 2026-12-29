@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f9f8f3">
+<title>我怎么理解搜索与推荐 · MeshRank</title>
+<meta name="description" content="从搜索和推荐解决的业务问题出发，沿两条并行的流程看 Amazon 商品结果，再逐轮拆解模型和设计取舍。">
+<link rel="canonical" href="https://chenyu-dev25.github.io/meshrank/">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MeshRank">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="我怎么理解搜索与推荐 · MeshRank">
+<meta property="og:description" content="同一个玩家，两张货架。沿着两条线看 12,000 件 Amazon 商品如何变成一屏六件，再把问题带进 3D 资产库。">
+<meta property="og:url" content="https://chenyu-dev25.github.io/meshrank/">
+<meta property="og:image" content="https://chenyu-dev25.github.io/meshrank/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="我怎么理解搜索与推荐，一只点阵绘成的游戏手柄">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+if (['#search','#recommend','#together','#method','#trace','#appendix','#evaluation','#repair','#sources','#opening','#bibliography'].includes(location.hash)) location.replace('notes.html'+location.hash);
+</script>
+<link rel="icon" href="mesh.svg" type="image/svg+xml">
+<link rel="stylesheet" href="reading.css">
+<script defer src="catalog.js"></script><script defer src="vectors.js"></script><script defer src="learned.js"></script><script defer src="engine.js"></script>
+<script defer src="replay.js"></script><script defer src="sketches.js"></script><script defer src="journey.js"></script><script defer src="reading.js"></script>
+<link rel="stylesheet" href="story.css">
+<script defer src="pad.js"></script><script defer src="story.js"></script>
+</head>
+<body id="cover">
+<header><div class="bar">
+<a class="word" href="#cover"><img src="mesh.svg" width="31" height="31" alt="">MeshRank</a>
+<div class="chapters"><a href="#flow">业务场景</a><a href="#process">两条流程</a><a href="#amazon">效果与模型</a><a href="#meshy">Meshy 设计</a></div><nav aria-label="文章导航"><a href="demo.html#present">更多实验 <span aria-hidden="true">↗</span></a>
+<details id="contents"><summary>目录 <svg viewBox="0 0 22 16" width="19" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 2H21M1 8H21M1 14H15"/></svg></summary>
+<div>
+<a href="#cover">文章开头</a><a href="#flow">搜索和推荐各自解决什么</a><a href="#process">两条并行的业务流程</a>
+<a href="#amazon">Amazon 的两组六件商品</a><a href="#rounds">逐轮看模型与设计</a>
+<a href="#meshy">如果我来做 Meshy</a>
+<a href="notes.html">技术附录与数据来源 ↗</a></div></details></nav></div><div id="meter"></div>
+</header>
+<main><article>
+
+<div class="hero wide">
+<div class="lead">
+<div class="kicker"><span>MeshRank</span><i></i>搜索与推荐系统设计</div>
+<h1>我怎么理解<br>搜索与推荐</h1>
+<p>搜索，帮人找到心里想要的东西。<br>推荐，帮人发现还没想到的选择。</p>
+</div>
+<canvas id="pad" aria-label="一只由橘红色点阵组成的游戏手柄" role="img"></canvas>
+<a class="start" href="#flow" aria-label="往下读搜推业务"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
+</div>
+
+<section id="flow" aria-label="搜推业务与流程">
+<div class="chapter">01<i></i>搜推业务</div>
+<h2>一个商品库，两个入口</h2>
+<p>假设我在经营一家游戏商店。货架上有上万件商品，顾客打开手机，第一屏只放得下六件。我要解决的第一个问题是，<strong>这六个位置该留给谁？</strong></p>
+<p>有位玩家在搜索框里输入「Switch 手柄」。他已经告诉我想要什么了。做<strong class="hot">搜索</strong>，我得先弄清他要哪种手柄、能不能接上他的主机。就算一款游戏卖得再好，占了手柄的位置，他还得翻页继续找。</p>
+<p>同一个人第二天打开首页，什么也没输入。他可能还在挑手柄，也可能想修好旧的，或者想找一款新游戏。做<strong class="cool">推荐</strong>，我要根据最近的行为判断哪几种需求值得试探，再决定六个位置怎么分。</p>
+<p>这也决定了我怎么看效果。搜索时，我关心他能不能一次就找到合适的商品，还需不需要反复改词。推荐时，我关心他有没有发现愿意收藏、购买的东西，以及哪些推荐被他反复跳过。</p>
+<div id="process">
+<div class="chapter">02<i></i>搜索与推荐的流程</div>
+<h2>从一次请求，到一屏结果</h2>
+<p>搜索和推荐都要从一大批商品里挑出少数几件。要是对全库逐件做复杂打分，用户就得等。我的做法是先把能提前算的东西准备好，再一轮一轮缩小范围。</p>
+<figure id="map">
+<div class="heads">
+<div><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="M21.5 21.5 30 30M7.8 13a6 6 0 0 1 5.5-5.4"/></svg>搜索</div>
+<div><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M14 5Q15 16 26 17Q15 18 14 29Q13 18 2 17Q13 16 14 5Z" fill="#cee2dc"/><path d="M26 2V10M22 6H30M28 23V29M25 26H31"/></svg>推荐</div>
+</div>
+
+<div class="tracks">
+<a class="edge" href="#indexing"><span>把词和商品对应起来</span><b>建索引</b><span>把商品按兴趣和内容组织起来</span></a>
+<a class="pair" href="#history"><span>读搜索词，提取条件</span><b>理解意图</b><span>读行为，推测当前兴趣</span></a>
+<a class="pair" href="#search-recall"><span>找名称或意思匹配的商品</span><b>召回</b><span>找兴趣相近或可能需要的商品</span></a>
+<a class="pair" href="#cut"><span>优先保留匹配信号强的商品</span><b>粗排</b><span>综合多路提名，选出候选</span></a>
+<a class="pair" href="#rise"><span>谁最符合这次查询？</span><b>精排</b><span>对这个人，谁最值得看？</span></a>
+<a class="pair" href="#mmr"><span>同样符合条件，少放相似款</span><b>MMR 重排</b><span>兼顾兴趣和不同用途</span></a>
+<a class="edge" href="#check"><span>有没有更快找到目标？</span><b>看效果</b><span>有没有发现值得用的东西？</span></a>
+
+</div>
+<figcaption><span class="fig">图 1</span>沿一列向下读完一次请求，横着看同一轮的不同判断。点任意一行可跳到对应实验。</figcaption>
+</figure>
+<p>这里有三个容易混在一起的问题。<strong>召回</strong>决定哪些商品有机会出场。<strong>排序</strong>先用便宜的信号做粗排，再花更多计算逐件精排。<strong>重排</strong>看的是整页，前面已经放了一款摇杆帽，下一个位置还要再放一款吗？</p>
+</div>
+</section>
+<section id="amazon">
+<div class="chapter">03<i></i>Amazon 实验</div>
+<h2>同一个人，两组结果</h2>
+<p>我用 Amazon Reviews 2023 游戏类目的 12,000 件商品做了个实验。选一位任天堂玩家，藏起他最后评价的商品。剩下 11 条记录，取最近十条作为搜索和推荐的共同历史。</p>
+<p>先看这两次请求各自选出的六件商品。左边输入「Switch 手柄」，右边直接打开首页。两次请求独立运行，搜索记录不会写进推荐。</p>
+<div id="outcomes" class="spread">
+<div class="result-left"><div class="laneTitle">搜索<small>输入「Switch 手柄」</small><em>重排权重 0.82</em></div><ol id="searchSix"></ol></div>
+<div class="result-right"><div class="laneTitle">推荐<small>同一位玩家打开首页</small><em>重排权重 0.55</em></div><ol id="recSix"></ol></div>
+</div>
+<div class="note">商品与评分来自公开数据，搜索词由我输入。两列都回放实验中重排后的结果。插图表示品类，可点开商品原页。</div>
+<p class="pivot">左边六件都是手柄，右边排第一的却是一台 Switch 主机。下面沿着两条流程，看看这两个第一名分别被哪一路找到，又在哪一轮超过了其他商品。</p>
+<div id="rounds" class="spread">
+<div class="pinned"><div><b>搜索</b><span>YAEYE 手柄</span></div><div><b>推荐</b><span>Switch 主机</span></div></div>
+<div class="dual-body">
+<div class="round" id="indexing"><div class="midline"><span>第 1 轮</span></div>
+<h3>建索引，先把商品准备好</h3><p class="reason">商品入库时多做一步，请求来了就能少算很多次。点图可放大。</p>
+<div class="double"><div class="lane side0"><h4>倒排索引和向量索引</h4><p>把标题、品牌和类目拆成词，记录每个词对应的商品。再用 Arctic Embed XS 把商品文本编码成向量，交给 FAISS 找近邻。</p><button class="painting" data-picture="index" aria-label="放大搜索图，倒排索引和向量索引"><canvas width="1200" height="912"></canvas></button><div class="outcome">同一只手柄，既能按词找，也能按意思找。</div></div><div class="lane side1"><h4>双塔商品向量和语义编码</h4><p>用双塔中的商品塔预先算出 64 维商品向量，便于按兴趣检索。另用 RQ-VAE 把商品内容压成三段编码，按前两段建分组。</p><button class="painting" data-picture="vectors" aria-label="放大推荐图，双塔商品向量和语义编码"><canvas width="1200" height="912"></canvas></button><div class="outcome">两套工具开头都是 15、9，会被放进同一组。</div></div></div><p class="bottomline">这两类向量表达的关系不同。搜索想知道两段文字的意思有多近，双塔想知道一个人和一件商品有多匹配。它们需要各自的索引。</p></div>
+<div class="round" id="history"><div class="midline"><span>第 2 轮</span></div>
+<h3>理解意图，提取哪些特征？</h3><p class="reason">一边有明确的词，另一边只有一串行为。我会保留这两种信号各自最有用的部分。</p>
+<div class="double"><div class="lane side0"><h4>分词与双语扩词</h4><p>倒排表里「手柄」命中 0 件，controller 却能找到 2,599 件。我保留平台名 Switch，再补上 controller、gamepad 等英文说法。</p><button class="painting" data-picture="query" aria-label="放大搜索图，分词与双语扩词"><canvas width="1200" height="912"></canvas></button><div class="outcome">原词保留，英文扩展词参与检索。</div></div><div class="lane side1"><h4>近期兴趣和行为顺序</h4><p>把十件商品的 ID、类目按评价时间排列。平台都相同，第七件是外壳，第八件是旧维修套件，随后又是两款游戏。</p><button class="painting" data-picture="history" aria-label="放大推荐图，近期兴趣和行为顺序"><canvas width="1200" height="912"></canvas></button><div class="outcome">同一段历史里，有维修和游戏两种兴趣。</div></div></div><p class="bottomline">搜索也可以参考历史。这次我只用它补充搜索候选，精排仍按当前查询打分。推荐则要靠历史本身来判断该找什么。</p></div>
+<div class="round" id="search-recall"><div class="midline"><span>第 3 轮</span></div>
+<h3>召回，哪些商品有机会入围？</h3><p class="reason">每一路都先提一份名单。按商品 ID 去重后，我保留每一路的提名记录，供下一轮打分。</p>
+<div class="double"><div class="lane side0"><h4>BM25F 和向量检索</h4><p>BM25F 按字段匹配，标题里出现一次算 3 份，类目里算 2 份。向量检索补上不同说法。两路各 80 件，再补 4 件兴趣候选和 18 件相似新品。</p><button class="painting" data-picture="srecall" aria-label="放大搜索图，BM25F 和向量检索"><canvas width="1200" height="912"></canvas></button><div class="outcome">182 次提名，去重后剩 142 件。</div></div><div class="lane side1"><h4>双塔、SASRec 和 RQ-VAE</h4><p>DSSM 用用户塔算兴趣向量，去商品塔建好的库里找了 76 件。SASRec 按行为顺序预测下一件，找到 65 件。用最近五件的编码找邻居，又找到 43 件。</p><button class="painting" data-picture="rrecall" aria-label="放大推荐图，双塔、SASRec 和 RQ-VAE"><canvas width="1200" height="912"></canvas></button><div class="outcome">184 次提名，去重后剩 159 件。</div></div></div><p class="bottomline"><strong>两件商品的来路已经不同。</strong>手柄同时被关键词和向量检索找到。主机被双塔和 SASRec 同时找到。再看那套和旧工具编码接近的维修套件，只有语义这一路找到了它。</p></div>
+<div class="round" id="cut"><div class="midline"><span>第 4 轮</span></div>
+<h3>粗排，把精排名额留给谁？</h3><p class="reason">我给两边各留 60 个精排名额。把各路得分相加，按总分截断。这一步没有单独训练模型。</p>
+<div class="double"><div class="lane side0"><h4>结合名次和匹配强度</h4><p>关键词和向量两路都看各自的名次和匹配分。YAEYE 手柄在关键词检索中排第二，向量检索也排在前列。两项合计 0.2091，综合排第四。</p><button class="painting" data-picture="scut" aria-label="放大搜索图，结合名次和匹配强度"><canvas width="1200" height="912"></canvas></button><div class="outcome">手柄排第 4，离截断线很远。</div></div><div class="lane side1"><h4>合并多路召回分</h4><p>主机在双塔排第 57，在 SASRec 排第 11，综合排第 14。图里的维修套件与第 49 至 73 名同分，按原顺序排到第 63。</p><button class="painting" data-picture="rcut" aria-label="放大推荐图，合并多路召回分"><canvas width="1200" height="912"></canvas></button><div class="outcome">维修套件排第 63，差三个名额。</div></div></div><div id="boundary"><span>试改粗排名额</span><button aria-pressed="true">60</button><button aria-pressed="false">63</button><output aria-live="polite">手柄入围，套件落选</output></div><p class="bottomline">把名额从 60 放宽到 63，维修套件能从粗排第 63 进到精排第 4。<strong>多算三件，就多了一件能进前六的商品。</strong>后面回到原请求的 60 件，继续看两边的第一名。</p></div>
+<div class="round" id="rise"><div class="midline"><span>第 5 轮</span></div>
+<h3>精排，两个第一名是怎么选出的？</h3><p class="reason">同样是 60 进 40，搜索逐件比对商品和查询，推荐逐件判断商品和人的关系。</p>
+<div class="double"><div class="lane side0"><h4>查询相关性打分</h4><p>关键词分 0.9622，向量相似度 0.7882。即使预测类目没对上，标题和语义两项也把这只手柄送到了第一。</p><button class="painting" data-picture="srank" aria-label="放大搜索图，查询相关性打分"><canvas width="1200" height="912"></canvas></button><div class="outcome">YAEYE 手柄　4 → 1</div></div><div class="lane side1"><h4>DIN+ 目标注意力</h4><p>给主机打分时，模型最关注旧维修套件和 Pro 手柄。前三件校准分恰好都为 0.4074，主机靠更高的召回分胜出。</p><button class="painting" data-picture="rrank" aria-label="放大推荐图，DIN+ 目标注意力"><canvas width="1200" height="912"></canvas></button><div class="outcome">Switch 主机　14 → 1</div></div></div><p class="bottomline">每条线都对应一件真实商品，两边只画进入前 40 的商品。精排改变了它们的相对位置。搜索和推荐的打分目标不同，不能直接比较两边的分数大小。</p></div>
+<div class="round" id="interest"><div class="midline"><span>第 5 轮 · 分数拆解</span></div>
+<h3>模型看重了哪些信号？</h3><p class="reason">把刚才的两个第一名拆开，看看分数从哪里来。</p>
+<div class="double"><div class="lane side0"><h4>关键词、语义和类目</h4><p>三项权重分别为 42%、48%、10%。向量相似度超过 0.55 的部分按剩余区间归一化。类目分为零，最后得到 0.6582。</p><button class="painting" data-picture="score" aria-label="放大搜索图，关键词、语义和类目"><canvas width="1200" height="912"></canvas></button><div class="outcome">0.42 × 0.9622 ＋ 0.48 × 0.5293 ≈ 0.6582</div></div><div class="lane side1"><h4>注意力、校准和融合</h4><p>DIN+ 逐件给历史分配权重。旧套件占 19.3%，Pro 手柄占 17.0%。把模型分做保序校准后，按 78% 和 22% 的权重与召回分相加。</p><button class="painting" data-picture="attention" aria-label="放大推荐图，注意力、校准和融合"><canvas width="1200" height="912"></canvas></button><div class="outcome">0.78 × 0.4074 ＋ 0.22 × 0.0523 ≈ 0.3293</div></div></div><p class="bottomline">注意力权重能说明模型这次更关注哪些历史。评分记录无法告诉我购买动机，也不能把校准分直接解释成真实点击率。</p></div>
+<div class="round" id="mmr"><div class="midline"><span>第 6 轮</span></div>
+<h3>重排，怎样摆满六个位置？</h3><p class="reason">MMR 从前 40 件里逐件选。每选一件，就根据剩余商品和已选商品的最大相似度扣分。相关性权重越低，重复的代价越大。</p>
+<div class="double"><div class="lane side0"><h4>搜索保留相关性</h4><p>以 0.82 为例，红色握把的手柄从第四退到第六。六件商品只是互换位置，没有换掉任何一件。</p><button class="painting" data-picture="slist" aria-label="放大搜索图，搜索保留相关性"><canvas width="1200" height="912"></canvas></button><div class="outcome">6 件都是手柄，4 件换了位置。</div></div><div class="lane side1"><h4>推荐尝试增加变化</h4><p>以 0.55 为例，锁扣和按键交换了第二、三名。《王国之泪》超过充电器，从第五升到了第四。</p><button class="painting" data-picture="rlist" aria-label="放大推荐图，推荐尝试增加变化"><canvas width="1200" height="912"></canvas></button><div class="outcome">6 件都是原来的商品，4 件换位。</div></div></div><div class="weightPair"><div id="sortSearch"><span>搜索权重</span><button aria-pressed="false">1.00</button><button aria-pressed="true">0.82</button></div><div class="manual"><label for="knob">推荐权重</label><input aria-label="推荐相关性权重" type="range" id="knob" min="0" max="12" step="1" value="2"><output id="lambda" for="knob">0.55</output></div></div><p class="bottomline">推荐权重从 1 降到 0.55，这六件换了顺序，平均向量距离仍是 0.2833。<strong>换位置能让游戏更早被看到，却没有多给这位玩家一种选择。</strong></p></div>
+
+<div class="round" id="check"><div class="midline"><span>效果验证</span></div>
+<h3>回到业务，这六件算选对了吗？</h3>
+<p class="reason">拿开头的两个问题来验收。搜索能检查品类是否对题，推荐还能揭开那条一直藏着的评分。</p>
+<div class="double verdicts">
+<div class="lane side0"><h4>搜索 · 能找到手柄吗？</h4><div class="bigscore">6 / 6 <small>都是手柄</small></div>
+<p>第一屏符合品类要求。具体型号能否兼容、用户有没有少改一次搜索词，单靠商品和评价数据无法判断。</p><div class="outcome">下一步核验型号，抽样请人判断相关性。</div></div>
+<div class="lane side1"><h4>推荐 · 猜中下一件了吗？</h4><div class="bigscore">未命中 <small>召回时已漏掉</small></div>
+<p>玩家接下来给《牧场物语 重聚矿石镇》打了五星。它在双塔排第 107，只取前 80。在 SASRec 排第 352，只取前 70。最近五件也没有和它同组的编码。</p><div class="outcome">下一步核对各路名额和兴趣覆盖。</div></div></div>
+<p class="bottomline">回查全部 159 件候选，这款游戏连第一轮筛选都没通过。<strong>候选里没有目标，就得先查召回。候选里有，再看是哪一轮把它排了下去。</strong></p>
+</div></div></div>
+<dialog id="zoom"><form method="dialog"><button aria-label="关闭放大图">关闭 ×</button></form><div id="enlarged"></div></dialog>
+<h3>逐件核对名次</h3>
+<p>下面可以回到<a id="openFeed" href="#shelf">首页推荐</a>，切换到<a id="rerun" href="#shelf">重排后的结果</a>，逐件核对它们的名次。</p>
+<figure id="shelf">
+<div id="scenes" role="group" aria-label="同一位任天堂玩家的搜索和推荐结果"><button aria-pressed="true">搜手柄</button><button aria-pressed="false">首页推荐</button><button aria-pressed="false">MMR 重排后</button></div>
+<ol id="products"></ol>
+<figcaption><span class="fig">图 2</span><span id="case" aria-live="polite">同一位玩家搜「Switch 手柄」，前六件都是手柄。</span><small id="origin"></small></figcaption>
+<details id="traceback"><summary>逐步核对名次和打分<span aria-hidden="true">＋</span></summary><dl id="stages"></dl>
+<div class="records"><b>六件商品分别在哪一步换了位置？</b>
+<table id="rankRows"><thead><tr><th>商品</th><th>粗排</th><th>精排</th><th>重排</th></tr></thead><tbody></tbody></table>
+<p id="equation"></p></div></details>
+</figure>
+
+<h3>换一批人和查询，再看设计取舍</h3>
+<p>一个例子能解释一次请求，决定要不要保留某一路，还得做成组对照。这里选了两组离线评测。左边换查询语言，右边换召回名额，看看结论会不会反过来。</p>
+<div class="spread" id="pairedBench">
+<div class="side0"><h4>搜索看前十名的相关性</h4><p>232 条构造查询，按相关商品的位置算 NDCG@10。相关商品排得越靠前，得分越高。</p>
+<div id="queryBench">
+<div class="compare-head"><b>扩词和向量各帮了多少忙？</b><div id="lang" role="group" aria-label="切换搜索评测样本"><button aria-pressed="true">中文 22</button><button aria-pressed="false">全部 232</button></div></div>
+<div class="bars"></div><div class="verdict" aria-live="polite"></div>
+<div class="note">相关性标签由关键词、品牌和类目生成，会偏向字面匹配。这里没有真实搜索日志或人工相关性标注。</div>
+</div>
+<p>中文查询加英文同义词，提升最明显。再融合向量，中文组略好，全体查询却退了一步。我会先抽样核对跨语言和长描述两类查询。</p></div>
+<div class="side1"><h4>推荐看下一件是否入围</h4><p>1,500 位玩家，每人留出最后一件商品。它出现在前 K 名就算命中，命中人数的占比就是 Recall@K。</p>
+<div id="bench">
+<div class="compare-head"><b>有多少人找回了下一件？</b><div id="depth" role="group" aria-label="切换召回深度"><button aria-pressed="true">前 20</button><button aria-pressed="false">前 50</button></div></div>
+<div class="bars"></div><div class="verdict" aria-live="polite"></div>
+<div class="note">全库召回，1,500 人，每人最多取 20 条历史。离线融合含 ItemCF，和上面演示的三路组合不同。</div>
+</div>
+<p>看前 20 名，融合多命中 7 人。看前 50 名，反而少 16 人。如果精排能接 60 件，我会在相同延迟预算下比较前 60 的命中率。</p></div></div>
+<details class="timing"><summary>把粗排名额从 50 放宽到 60，最后能多命中几人？</summary>
+<p>我用上文的三路推荐配置重新跑了同一批 1,500 人。每人最多取十条历史，重排权重固定在 0.55。表里每个数字都是这一轮还能找到下一件商品的人数。</p>
+<table class="budget"><thead><tr><th>精排名额</th><th>召回</th><th>粗排后</th><th>前 40</th><th>前 6</th><th>重排后</th></tr></thead><tbody><tr><td>50</td><td>495</td><td>276</td><td>257</td><td>67</td><td>66</td></tr><tr><td>60</td><td>495</td><td>289</td><td>252</td><td>66</td><td>65</td></tr></tbody></table>
+<p>多给十个名额，粗排多留下 13 个目标，最终却少命中 1 人。这个差距很小，还不能断定哪种预算更好。下一步要把首屏命中、用途覆盖和响应时间放在一起看。</p></details>
+</section>
+<section id="meshy">
+<div class="chapter">04<i></i>Meshy 设计</div>
+<h2>换成 3D 资产，什么才算找对？</h2>
+<p>刚才的维修套件让我看到，早一步删掉候选，后面的模型再好也救不回来。但在 3D 资产库里，有些条件恰恰需要尽早检查。</p>
+<p>假设创作者在找「一万三角面以内、已绑骨的幼龙」。如果导入游戏后角色不能动，预览图再漂亮，这次搜索也失败了。</p>
+<h3>先分清硬条件和偏好</h3>
+<p>我会给每个资产建三份索引。标题和标签负责名称，多视角渲染图和文本向量负责造型、风格。第三份来自资产文件，记录三角面数、可用格式，以及骨骼和蒙皮权重的检查结果。</p>
+<p>拿 15 件 Meshy 社区作品做个小实验，先只验证「幼龙」这个条件。假设一位创作者平时喜欢机械风，我让这个偏好占 67% 的权重。看看他的第一名。</p>
+<figure id="choice">
+<div id="queries" role="group" aria-label="比较搜索词和属性约束"><button aria-pressed="true">搜「龙」</button><button aria-pressed="false">搜「幼龙」</button><button aria-pressed="false">先筛出幼龙</button></div>
+<div id="lineup"></div>
+<figcaption><span class="fig">图 3</span><span id="claim" aria-live="polite"></span><small>15 件 Meshy 社区作品，浏览记录为示例。点击作品可查看原帖。</small></figcaption>
+</figure>
+
+<p>中间这位创作者搜「龙」，第一名是机械飞龙。改搜「幼龙」，只靠加分，机械飞龙依旧胜出。把「幼」变成入围条件，十条龙才只剩一条红色幼龙。</p>
+<p>这一步也有风险。另一条幼龙如果只是缺标签，硬筛会让它永远消失。我会严格执行用户勾选的面数上限，缺少面数的资产放到待核验区。对靠模型识别的年龄和风格，优先展示高置信度的匹配，把不确定的结果另列出来。</p>
+<h3>创作者选定角色以后，推荐该变了</h3>
+<p>先看同一个喜欢机械风的人。他刚刚看过银甲猫骑士，首页第一名是机械飞龙。如果他接着打开这条飞龙，首页该怎么变？</p>
+<div id="next">
+<div role="group" id="seen" aria-label="给机械风爱好者添加一次浏览"><button aria-pressed="true">看飞龙之前</button><button aria-pressed="false">看过机械飞龙</button></div>
+<div id="proposals"></div>
+<div class="note" aria-live="polite" id="moved"></div>
+<small>本地演示根据示例浏览顺序，混合标签相似度和小型网络分数，排除看过的作品。小型网络用 Amazon 评价序列训练，尚未在真实创作行为上验证。</small>
+</div>
+<p>这里有个局限。系统学会了从机械风推到飞翼造型，却不知道创作者有没有选定角色。</p>
+<p>还在挑角色的时候，推荐一排不同轮廓、材质的幼龙很有用。一旦他把幼龙放进场景，下一件需要的可能是巢穴、岩石或树木。继续推六条相似的龙，就像给已经有主机的玩家推荐另一台主机。</p>
+<p>对没有使用记录的新资产，我会先用图文向量找相似作品。等使用记录积累起来，再用双塔召回经常在同一项目里用到的资产，用 SASRec 判断创作顺序。在精排里，让 DIN+ 看当前候选与最近收藏、导出记录的关系。重排先合并同一模型的近似版本，再用 MMR 留出不同用途的位置。</p>
+<p>最后我想验证一件事。把「相似角色」与「同风格配套资产」随机分给两组已经选定角色的创作者，看哪一组更常把第二件资产加入同一项目，并同时观察导出失败率。只有预览点击，回答不了这个问题。</p>
+<p class="ending">搜索帮创作者找到能用的那一件，推荐帮他补齐一个场景。</p>
+</section>
+<footer><h3>数据与复现</h3>
+<p>商品和评分来自 <a href="https://amazon-reviews-2023.github.io/" target="_blank" rel="noopener noreferrer">Amazon Reviews 2023</a> 的 Video Games 类目。搜索词为演示输入，历史来自处理后的评分序列。这里展示的是模型推理结果的静态回放，未使用真实搜索日志。推荐样例与三路预算对照在 CPU 上复算，并核验了序列模型得分的有效性。分组对照使用独立的离线评测。按用户时间留出，商品筛选用过全期统计，未验证线上效果。</p>
+<p>3D 实验独立使用公开作品、人工标签和示例历史。有历史的用户偏好权重设为 67%。文件核验、项目内推荐和采用率评估属于设计方案，未接入 Meshy 用户日志。</p>
+<div class="more"><a href="demo.html#amazon">试试其他商品和用户 ↗</a><a href="notes.html">查看 3D 实验与作品出处 ↗</a><a href="https://github.com/chenyu-dev25/meshrank" target="_blank" rel="noopener noreferrer">网页源码 ↗</a></div>
+</footer>
+</article></main>
+</body></html>

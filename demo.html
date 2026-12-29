@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf8f2">
+<script>
+if (['#search','#recommend','#together','#method','#trace','#appendix','#evaluation','#repair','#sources','#opening','#bibliography'].includes(location.hash)) location.replace('notes.html'+location.hash);
+</script>
+<title>互动实验 · 搜索与推荐 | MeshRank</title>
+<meta name="description" content="从一条机械飞龙出发，亲手切换搜索词、用户历史和重排策略。用 Amazon 商品实验与 Meshy 社区作品，理解一套搜推系统。">
+<link rel="icon" href="mesh.svg" type="image/svg+xml">
+<link rel="stylesheet" href="essay.css">
+<link rel="preload" as="image" href="plates/11.webp">
+<script defer src="catalog.js"></script><script defer src="vectors.js"></script><script defer src="learned.js"></script><script defer src="engine.js"></script>
+<script defer src="replay.js"></script><script defer src="sketches.js"></script><script defer src="essay.js"></script>
+</head>
+<body>
+<a class="skip" href="#entry">跳到互动实验</a>
+<header><div class="mast">
+<a class="brand" href="index.html" aria-label="回到文章"><img src="mesh.svg" alt="" width="34" height="34">MeshRank</a>
+<nav aria-label="正文"><a href="#flow">搜推流程</a><a href="#amazon">Amazon 实验</a><a href="#meshy">Meshy 实验</a><a class="deep" href="notes.html" target="_blank" rel="noopener noreferrer">技术附录 <span>↗</span></a></nav>
+<button id="present" aria-label="开始演示" title="按左右方向键切换，Esc 退出"><svg viewBox="0 0 15 15" width="14" height="14" aria-hidden="true"><path d="M3 1.5 13.5 7.5 3 13.5Z" fill="currentColor"/></svg>演示模式</button>
+<button id="menu" aria-expanded="false" aria-label="打开目录"><svg width="21" height="18" viewBox="0 0 21 18" aria-hidden="true"><path d="M1 4H20 M1 13H20" stroke="currentColor" stroke-width="1.6"/></svg></button>
+<div id="talkbar" hidden><button id="prev" aria-label="上一步">←</button><span id="page" aria-live="polite"></span><button id="next" aria-label="下一步">→</button><button id="exit">退出</button></div>
+</div><div id="progress"></div></header>
+<main>
+<section class="chapter" id="overview" hidden><div class="inside"><div class="pre"><i>01</i> 搜推流程</div><h2>我怎么理解搜索与推荐</h2><figure id="map">
+<div class="catalogue">
+<svg viewBox="0 0 54 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.55">
+<path d="M4 31 27 43 50 31V36L27 48 4 36Z" fill="#ebe5d7"/><path d="M4 23 27 35 50 23V28L27 40 4 28Z" fill="#e3d9bf"/><path d="M4 15 27 3 50 15V20L27 32 4 20Z" fill="#f6f1e7"/>
+<path d="M4 15 27 27 50 15M27 27V32M27 35V40M27 43V48"/><path d="M17 14 27 9M21 16 33 10M26 18 38 12" stroke="#ad4125" stroke-linecap="round"/></svg>
+<div><b>离线建索引</b><small>标题、类目与描述 → 关键词索引、向量索引</small></div>
+</div>
+<div class="fork" aria-hidden="true"><svg viewBox="0 0 720 42" preserveAspectRatio="none"><path d="M360 0C360 34 139 1 139 36"/><path d="M360 0C360 34 581 1 581 36"/></svg></div>
+<div class="heads">
+<div><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="M21.5 21.5 30 30M7.8 13a6 6 0 0 1 5.5-5.4"/></svg>搜索</div>
+<div><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M14 5Q15 16 26 17Q15 18 14 29Q13 18 2 17Q13 16 14 5Z" fill="#cee2dc"/><path d="M26 2V10M22 6H30M28 23V29M25 26H31"/></svg>推荐</div>
+</div>
+<div class="tracks">
+<div class="pair"><span>读懂搜索词</span><b>理解意图</b><span>从行为推测兴趣</span></div>
+<div class="pair"><span>按关键词和语义找商品</span><b>召回</b><span>按兴趣和近期行为找商品</span></div>
+<div class="pair"><span>按匹配分初筛</span><b>粗排</b><span>按多路召回分初筛</span></div>
+<div class="pair"><span>优先满足查询条件</span><b>精排</b><span>预测对每件商品的兴趣</span></div>
+<div class="pair"><span>保持相关，减少相似款</span><b>MMR 重排</b><span>兼顾兴趣和多样性</span></div>
+</div>
+<figcaption><span class="fig">图 1</span>搜索和推荐共用商品库，召回与排序的依据各有侧重。</figcaption>
+</figure></div></section>
+<section class="chapter" id="answer" hidden><div class="inside">
+<div class="pre"><i>02</i> Amazon 实验　·　留出验证</div>
+<h2>下一条评分，猜中了吗？</h2>
+<p>这位任天堂玩家下一条评价的游戏是《牧场物语 重聚矿石镇》，他给了五星。</p>
+<div class="outcome"><span><em>12,000</em>商品库里有它</span><i>→</i><span><em>60</em>候选里没有它</span><i>→</i><span><em>6</em>首页没有命中</span></div>
+<p>回查截断前的 159 件商品，三路召回都没找到它。这次要优先补召回，精排和重排都没有机会选它。</p>
+<small>单条测试样本 · 评分记录来自 Amazon Reviews 2023 · 离线复算结果</small>
+</div></section>
+<section id="cover" aria-label="搜索和推荐有什么区别">
+<div class="front">
+<div class="headline">
+<div class="eyebrow" lang="en"><i></i>3D Asset Search &amp; Recommendation</div>
+<h1><span>3D 资产的</span>搜索<small>与</small>推荐</h1>
+<div id="entry">
+<div class="mode" role="group" aria-label="试试两种入口">
+<button data-mode="find" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6"/></svg>搜索</button>
+<button data-mode="feed" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m11 3 2.3 7.1 6.7 2.4-6.7 2.3L11 22l-2.4-7.2L2 12.5l6.6-2.4Z M19 1v6m-3-3h6"/></svg>推荐</button>
+</div>
+<p id="question">搜索看这次输入。你想找什么？</p>
+<div class="tools">
+<div id="qtool"><form id="find" role="search"><input id="q" type="search" aria-label="在 15 件作品中搜索" maxlength="64" autocomplete="off" value="机械龙" placeholder="试试「冰龙」"><button aria-label="提交搜索">搜索 <span>↗</span></button></form>
+<div class="quick" id="terms" role="group" aria-label="切换搜索词"><span>试试</span><button>机械龙</button><button>幼龙</button><button>猫骑士</button><button>冰龙</button></div></div>
+<div id="htool" hidden><div id="recent"></div><div class="quick" id="people" role="group" aria-label="切换历史"><span>换人</span><button>机械迷</button><button>爱猫人</button><button>飞龙迷</button></div></div>
+</div>
+</div>
+</div>
+<figure id="feature">
+<div class="art">
+<div class="sun"></div>
+<svg viewBox="0 0 600 510" class="diagram" fill="none" aria-hidden="true">
+<defs><path id="arc" d="M30 334 C84 486 638 269 556 145 C471 14 0 194 30 334Z"/></defs>
+<g stroke="#966d54" stroke-opacity=".5" stroke-width=".95">
+<circle cx="302" cy="252" r="202" stroke-dasharray="1 5" stroke-linecap="round"/><circle cx="302" cy="252" r="226" stroke-dasharray=".65 15.8" stroke-width="6"/>
+<path d="M302 11V35 M302 469V493 M68 252H89 M515 252H536 M31 93H45 M38 86V100 M546 418H560 M553 411V425"/>
+</g>
+<use href="#arc" stroke="#983d22" stroke-opacity=".65" stroke-width="1"/>
+<path d="M86 369 L48 413H6 M441 107 L472 64H558" stroke="#80503d" stroke-width="1"/>
+<g fill="#b3492a"><circle cx="86" cy="369" r="3.5"/><circle cx="441" cy="107" r="3.5"/><circle cx="542" cy="131" r="5"/>
+<circle r="5.5" class="traveller"><animateMotion dur="19s" repeatCount="indefinite"><mpath href="#arc"/></animateMotion></circle></g></svg>
+<a id="openArt" target="_blank" rel="noopener noreferrer"><img id="heroimg" alt="机械飞龙" src="plates/11.webp" fetchpriority="high"></a>
+<span class="one" id="place">第 01 名</span><span class="two" id="reason">命中 2 个标签</span>
+<div id="none" hidden><strong>没有匹配的作品</strong><p>在这 15 件作品里试试「机甲」或「龙」。</p><button id="restore">显示机械龙 ↗</button></div>
+</div>
+<figcaption aria-live="polite"><div id="artname"></div><a id="artlink" target="_blank" rel="noopener noreferrer"></a></figcaption>
+</figure>
+</div>
+<a class="down" href="#flow" aria-label="往下看搜推流程">↓</a>
+</section>
+
+<section id="flow" class="chapter">
+<div class="inside">
+<div class="pre"><i>01</i> 搜推流程</div>
+<h2>一万两千件商品，首页放哪六件？</h2>
+<p class="lead">我从 Amazon 的评分序列里取出一位任天堂玩家的 10 条历史，先不看下一条评分，试试能不能猜中。</p>
+<figure class="pathway">
+<div id="steps" role="group" aria-label="逐步查看搜推流程"></div>
+<div id="river"></div>
+<figcaption><div aria-live="polite"><h3 id="stepTitle"></h3><p id="stepBody"></p></div><button id="stepNext" class="circle" aria-label="查看下一环节">→</button></figcaption>
+</figure>
+</div>
+</section>
+
+<section id="amazon" class="chapter">
+<div class="inside">
+<div class="pre"><i>02</i> Amazon 商品实验 <span><b id="amStatus">离线回放</b></span></div>
+<h2>换个词，或者换个人。</h2>
+<p class="lead">这里回放已保存的实验。搜索时换一个示例词，推荐时换一段历史，看看六个位置怎么变。</p>
+<div class="lab">
+<div class="amhead"><div id="amode" class="mode" role="group" aria-label="切换商品实验"><button aria-pressed="false">搜索</button><button aria-pressed="true">推荐</button></div><div id="choices" class="quick" role="group" aria-label="商品样本"></div></div>
+<p class="amwhy" id="amwhy" aria-live="polite"></p>
+<div id="products"></div>
+<div id="mmr">
+<div class="range"><label for="lambda">MMR 重排</label><button id="only">只看相关性</button><input type="range" min="0" max="12" step="1" value="0" id="lambda" aria-label="向右降低相关性权重"><button id="mix">λ 0.55</button><output id="weight" for="lambda"></output></div>
+<p id="difference" aria-live="polite"></p>
+</div>
+<p id="snote" hidden></p>
+<details id="evidence"><summary>查看召回来源与排序依据</summary><div id="sources"></div></details>
+</div>
+</div>
+</section>
+<section id="meshy" class="chapter">
+<div class="inside">
+<div class="pre"><i>03</i> Meshy 作品实验 <span>15 件作品 · 浏览器计算</span></div>
+<h2>同样搜「龙」，谁排第一？</h2>
+<p class="lead">同一批作品，三位读者。需求越明确，过去的偏好越该给这次的要求让路。</p>
+<div class="lab">
+<div class="mhead"><div id="mterms" class="quick" role="group" aria-label="给三位读者换一个词"><button>龙</button><button>机械龙</button><button>幼龙</button></div>
+<div class="range"><label for="bias">偏好权重</label><input type="range" id="bias" min="0" max="100" value="36"><output for="bias" id="rate">36%</output><button id="reset">复原</button></div></div>
+<div id="parallel"></div>
+<p id="lesson" aria-live="polite"></p>
+<div class="challenge"><label hidden><input type="checkbox" id="guard"> <span>优先满足明确属性</span></label><button id="counter">试试高偏好下搜「幼龙」 ↗</button></div>
+<details id="scores"><summary>查看第一名和第二名的分数</summary><div></div></details>
+</div>
+<div class="closing" id="apply"><div class="endtext">
+<h3>如果我来做 Meshy</h3>
+<p><b>搜索</b>搜「一万面以内、已绑骨的机械龙」，先核验面数和骨骼，再按外观与风格排序。</p>
+<p><b>推荐</b>选好龙之后，试着推荐配套的骑士和场景。先看他在做什么项目，再看他平常喜欢什么。</p>
+<p><b>验证</b>除了点击，还要看找到的资产有没有被用进项目。</p>
+</div><div class="endart"><a id="endlink" target="_blank" rel="noopener noreferrer"><img alt="回到开头的机械飞龙"></a><a href="notes.html" target="_blank" rel="noopener noreferrer" class="deep">查看计算方法与原作出处 ↗</a></div>
+</div>
+</div>
+</section>
+</main>
+<footer><div class="foot"><a href="index.html" class="brand"><img src="mesh.svg" alt="" width="26" height="26">MeshRank</a><a href="notes.html" target="_blank" rel="noopener noreferrer" class="deep">技术附录与作品出处 ↗</a><a href="#cover">回到开头 ↑</a></div>
+<p>独立学习项目。Amazon 部分使用 Reviews 2023 游戏品类的商品与评价序列，查询为演示用例。Meshy 部分使用社区作品、人工标签与示例历史，未接入平台用户数据。</p></footer>
+<dialog id="product"><form method="dialog"><button aria-label="关闭" autofocus>×</button></form><div id="single"></div></dialog>
+<noscript>互动实验和演示模式需要开启 JavaScript。</noscript>
+</body></html>
